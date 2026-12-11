@@ -124,8 +124,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: pmd, checkstyle, detekt and lint (same tasks as the main workflow)
-        run: ./gradlew pmd checkstyle detekt lintCatroidDebug
+      - name: pmd, checkstyle, detekt and lint (same tasks as the main workflow, one Gradle run each)
+        run: |
+          set +e
+          failed=0
+          for task in pmd checkstyle detekt lintCatroidDebug; do
+            ./gradlew "$task" || failed=1
+          done
+          exit $failed
 
       - name: Findings in the changed files
         if: success() || failure()
