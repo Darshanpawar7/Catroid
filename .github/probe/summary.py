@@ -26,7 +26,10 @@ def print_tests(pattern):
                     else:
                         errors += 1
                     message = (node.get("message") or node.text or "").strip()
-                    problems.append((kind, name, message[:1500]))
+                    frames = [line.strip() for line in (node.text or "").splitlines()
+                              if "org.catrobat" in line and line.strip().startswith("at ")]
+                    message = message[:1500] + "".join(f"\n      {frame}" for frame in frames[:8])
+                    problems.append((kind, name, message))
     print(f"TESTS total={total} failures={failures} errors={errors} skipped={skipped}")
     for kind, name, message in problems:
         print(f"  {kind.upper()}: {name}")

@@ -83,21 +83,35 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run the new test on the base
+      - name: Run the new test on the base, three runs
         id: base
         run: |
           set +e
-          ./gradlew testCatroidDebugUnitTest --tests "$NEW_TEST"
-          echo "exit=$?" >> "$GITHUB_OUTPUT"
-          python3 .github/probe/summary.py tests "$RESULTS"
+          passed=0
+          for run in 1 2 3; do
+            echo "::group::Gradle output, run $run"
+            ./gradlew testCatroidDebugUnitTest --tests "$NEW_TEST" --rerun
+            status=$?
+            echo "::endgroup::"
+            echo "Run $run exit code: $status"
+            python3 .github/probe/summary.py tests "$RESULTS"
+            if [ "$status" = "0" ]; then passed=1; fi
+          done
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: base-new-test-results
+          path: catroid/build/test-results/testCatroidDebugUnitTest/*.xml
 
       - name: The new test must fail on the base
         run: |
-          if [ "${{ steps.base.outputs.exit }}" = "0" ]; then
-            echo "The new test passed on the base, so it does not catch the bug."
+          if [ "${{ steps.base.outputs.passed }}" = "1" ]; then
+            echo "The new test passed on the base in at least one run, so it does not reliably catch the bug."
             exit 1
           fi
-          echo "The new test fails on the base, as expected."
+          echo "The new test failed on the base in every run, as expected."
 
   analysis:
     name: Code analysis on the ${{ matrix.side }}
