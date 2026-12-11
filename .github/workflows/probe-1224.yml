@@ -1,0 +1,145 @@
+name: Probe CATROID-1224
+
+on:
+  push:
+    branches:
+      - ci-probe-1224
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: 21
+  BASE_SHA: 703775165e97f678915ad84045f52bb98f599916
+  FRAGMENT: catroid/src/main/java/org/catrobat/catroid/ui/recyclerview/fragment/ProjectListFragment.kt
+  NEW_TEST: org.catrobat.catroid.test.ui.fragment.ProjectListFragmentImportTest
+  RESULTS: catroid/build/test-results/testCatroidDebugUnitTest/*.xml
+
+jobs:
+  fix-unit-tests:
+    name: Unit tests on the fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: New test, five runs
+        run: |
+          set +e
+          failed=0
+          for run in 1 2 3 4 5; do
+            echo "::group::Gradle output, run $run"
+            ./gradlew testCatroidDebugUnitTest --tests "$NEW_TEST" --rerun
+            status=$?
+            echo "::endgroup::"
+            echo "Run $run exit code: $status"
+            python3 .github/probe/summary.py tests "$RESULTS"
+            if [ "$status" != "0" ]; then failed=1; fi
+          done
+          exit $failed
+
+      - name: Full unit test suite (same command as the main workflow)
+        if: success() || failure()
+        run: ./gradlew -PenableCoverage jacocoTestCatroidDebugUnitTestReport --full-stacktrace
+
+      - name: Full suite summary
+        if: success() || failure()
+        run: python3 .github/probe/summary.py tests "$RESULTS"
+
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: fix-unit-test-results
+          path: catroid/build/test-results/testCatroidDebugUnitTest/*.xml
+
+  base-new-test:
+    name: New test on the base (expected to fail)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+
+      - name: Put back the base ProjectListFragment
+        run: |
+          git checkout "$BASE_SHA" -- "$FRAGMENT"
+          git diff --cached --stat
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the new test on the base
+        id: base
+        run: |
+          set +e
+          ./gradlew testCatroidDebugUnitTest --tests "$NEW_TEST"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          python3 .github/probe/summary.py tests "$RESULTS"
+
+      - name: The new test must fail on the base
+        run: |
+          if [ "${{ steps.base.outputs.exit }}" = "0" ]; then
+            echo "The new test passed on the base, so it does not catch the bug."
+            exit 1
+          fi
+          echo "The new test fails on the base, as expected."
+
+  analysis:
+    name: Code analysis on the ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [fix, base]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+
+      - name: Put back the base ProjectListFragment
+        if: matrix.side == 'base'
+        run: git checkout "$BASE_SHA" -- "$FRAGMENT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: pmd, checkstyle, detekt and lint (same tasks as the main workflow)
+        run: ./gradlew pmd checkstyle detekt lintCatroidDebug
+
+      - name: Findings in the changed files
+        if: success() || failure()
+        run: >-
+          python3 .github/probe/summary.py sarif ProjectListFragment
+          catroid/build/reports/detekt.sarif
+          catroid/build/reports/lint.sarif
+          catroid/build/reports/checkstyle.sarif
+
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: analysis-${{ matrix.side }}
+          path: |
+            catroid/build/reports/*.sarif
+            catroid/build/reports/lint.xml
+            catroid/build/reports/html/
