@@ -67,11 +67,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 3
 
       - name: Put back the base ProjectListFragment
         run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
           git checkout "$BASE_SHA" -- "$FRAGMENT"
           git diff --cached --stat
 
@@ -123,12 +122,13 @@ jobs:
         side: [fix, base]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 3
 
       - name: Put back the base ProjectListFragment
         if: matrix.side == 'base'
-        run: git checkout "$BASE_SHA" -- "$FRAGMENT"
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git checkout "$BASE_SHA" -- "$FRAGMENT"
+          git diff --cached --stat
 
       - uses: actions/setup-java@v4
         with:
