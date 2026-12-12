@@ -14,7 +14,7 @@ on:
   pull_request:
   push:
     branches:
-      - "develop"
+      - "trial-develop"
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ env:
 jobs:
   changes:
     name: Find added and changed CLTs
-    if: ${{ github.repository == 'Catrobat/Catroid' && github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     outputs:
       clts: ${{ steps.diff.outputs.clts }}
@@ -54,7 +54,7 @@ jobs:
     name: Show the CLTs as pseudocode
     needs: changes
     # A push to develop only caches the export.
-    if: ${{ !cancelled() && github.repository == 'Catrobat/Catroid' && (github.event_name == 'push' || needs.changes.outputs.clts == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.clts == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
