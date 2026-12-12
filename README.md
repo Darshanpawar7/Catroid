@@ -80,3 +80,4 @@ You can also ask it questions about the pull request, for example `@coderabbitai
 
 # License #
 [License](https://developer.catrobat.org/pages/legal/licenses/) of our project (mainly AGPL v3).
+Trial.
