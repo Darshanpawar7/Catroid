@@ -84,6 +84,9 @@ public class InternFormulaKeyboardAdapter {
 		if (resource == R.string.formula_editor_function_face_name_with_threshold) {
 			return buildSingleParameterFunction(Functions.FACE_NAME_WITH_THRESHOLD, NUMBER, "0.53");
 		}
+		if (resource == R.string.formula_editor_function_is_empty) {
+			return buildSingleParameterFunction(Functions.IS_EMPTY, USER_LIST, "[]");
+		}
 
 		switch (resource) {
 			case R.id.formula_editor_keyboard_0:
