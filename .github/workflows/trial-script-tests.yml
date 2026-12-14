@@ -1,0 +1,20 @@
+# Only in this fork: the command of the "Script Tests" job, which the main workflow skips outside Catrobat/Catroid.
+name: Script Tests (trial)
+
+on:
+  push:
+    branches:
+      - "trial-develop"
+
+permissions:
+  contents: read
+
+jobs:
+  script-tests:
+    name: Script Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the tests of the scripts in .github/scripts
+        run: python3 -m unittest discover --start-directory .github/scripts --verbose
